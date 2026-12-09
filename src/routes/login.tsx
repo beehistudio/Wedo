@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Boot, Field, Mark, SecretField, fieldClass } from "@/components/family/bits";
-import { saveKnownPassword } from "@/lib/family/server";
+import { resetPassword, saveKnownPassword, setRecovery } from "@/lib/family/server";
 import {
   accountToEmail,
   cleanName,
@@ -58,12 +58,14 @@ function Login() {
 
 function LoginCard() {
   const remembered = readRemember();
-  const [mode, setMode] = useState<"in" | "up">(remembered?.name ? "in" : "in");
+  const [mode, setMode] = useState<"in" | "up" | "forgot">(remembered?.name ? "in" : "in");
   const [login, setLogin] = useState(remembered?.name ?? "");
   const [display, setDisplay] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
+  const [word, setWord] = useState("");
   const [keep, setKeep] = useState(true);
+  const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -95,6 +97,7 @@ function LoginCard() {
       if (mode === "up") {
         const shown = cleanName(display) ?? cleaned;
         await authRequest("sign-up/email", { email: accountToEmail(cleaned), password, name: shown });
+        if (word.trim().length >= 4) await setRecovery({ data: { word: word.trim() } }).catch(() => undefined);
         if (keep) writeRemember(cleaned, "", true);
         else clearRemember();
       } else {
@@ -121,7 +124,41 @@ function LoginCard() {
           <p className="mt-2 text-sm text-muted">Việc chung cho gia đình, bạn bè, hội nhóm hay lớp học.</p>
         </div>
         <div className="rounded-3xl bg-surface p-5 shadow-card ring-1 ring-line">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-lg font-semibold">{mode === "forgot" ? "Quên mật khẩu" : title}</h2>
+          {mode === "forgot" ? (
+            <form
+              className="mt-4 space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setError(null);
+                setBusy(true);
+                void resetPassword({ data: { login, word, password } })
+                  .then(() => {
+                    setDone("Đã đổi mật khẩu. Đăng nhập bằng mật khẩu mới.");
+                    setMode("in");
+                    setPassword("");
+                    setWord("");
+                  })
+                  .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Không đổi được mật khẩu."))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              <Field label="Tên đăng nhập">
+                <input className={fieldClass} value={login} onChange={(event) => setLogin(event.target.value)} required />
+              </Field>
+              <SecretField label="Từ khôi phục" value={word} onChange={setWord} required />
+              <SecretField label="Mật khẩu mới" value={password} onChange={setPassword} minLength={8} required />
+              {done ? <p className="text-sm text-sage">{done}</p> : null}
+            {error ? <p className="text-sm text-clay">{error}</p> : null}
+              <button type="submit" disabled={busy} className="h-12 w-full rounded-2xl bg-sage font-semibold text-surface disabled:opacity-60">
+                {busy ? "Đang đổi…" : "Đổi mật khẩu"}
+              </button>
+              <button type="button" onClick={() => { setMode("in"); setError(null); }} className="w-full text-sm text-muted">
+                Quay lại đăng nhập
+              </button>
+            </form>
+          ) : (
+          <>
           <form className="mt-4 space-y-4" onSubmit={(event) => void onSubmit(event)}>
             {mode === "up" ? (
               <Field label="Họ và tên">
@@ -149,7 +186,11 @@ function LoginCard() {
               required
             />
             {mode === "up" ? (
+              <>
               <SecretField label="Nhập lại mật khẩu" value={again} onChange={setAgain} autoComplete="new-password" minLength={8} required />
+              <SecretField label="Từ khôi phục (không bắt buộc)" value={word} onChange={setWord} />
+              <p className="text-xs text-muted">Dùng từ này khi quên mật khẩu. Hãy nhớ từ, không cần giống mật khẩu.</p>
+              </>
             ) : null}
             {error ? <p className="text-sm text-clay">{error}</p> : null}
             <label className="flex items-start gap-3 text-sm">
@@ -174,7 +215,17 @@ function LoginCard() {
               </button>
             </p>
           )}
+          {mode === "in" ? (
+            <button type="button" onClick={() => { setMode("forgot"); setError(null); setDone(null); }} className="mt-2 w-full text-sm text-sage">
+              Quên mật khẩu?
+            </button>
+          ) : null}
+          </>
+          )}
         </div>
+        <Link to="/privacy" className="mt-4 block text-center text-sm text-muted">
+          Chính sách quyền riêng tư
+        </Link>
       </div>
     </main>
   );

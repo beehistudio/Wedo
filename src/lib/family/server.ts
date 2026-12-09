@@ -1,8 +1,8 @@
-import { verifyPassword } from "better-auth/crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { getSql, type Sql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { cleanHouseName, cleanName, emailToName, makeHouseCode, normalizeCode } from "./names";
+import { accountToEmail, cleanHouseName, cleanName, emailToName, makeHouseCode, normalizeCode } from "./names";
 import { ensureVapid, pushToUsers } from "./push";
 import { allowed, managesGroup, normalizeRole, parsePerms, parseSettings, DEFAULT_DEPUTY_PERMS } from "./access";
 import type { Category, Comment, DeputyPerms, GroupSettings, HistoryVisibility, HomeData, JoinPolicy, JoinRequest, MemberFile, Notice, Profile, Reaction, Role, Todo, TodoDraft, Visibility, GroupCard } from "./types";
@@ -1409,6 +1409,47 @@ async function wipeUser(sql: Sql, userId: string) {
   await sql`delete from "account" where "userId" = ${userId}`;
   await sql`delete from "user" where id = ${userId}`;
 }
+
+
+export const setRecovery = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { word: string }) => {
+    const word = typeof input?.word === "string" ? input.word.trim() : "";
+    if (word.length < 4 || word.length > 40) throw new Error("Từ khôi phục từ 4 đến 40 ký tự.");
+    return { word };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const hash = await hashPassword(data.word.toLowerCase());
+    await sql`update profiles set recovery_hash = ${hash} where user_id = ${context.userId}`;
+    return { ok: true as const };
+  });
+
+export const resetPassword = createServerFn({ method: "POST" })
+  .validator((input: { login: string; word: string; password: string }) => {
+    const login = cleanName(input?.login ?? "");
+    const word = typeof input?.word === "string" ? input.word.trim() : "";
+    const password = typeof input?.password === "string" ? input.password : "";
+    if (!login) throw new Error("Nhập tên đăng nhập.");
+    if (word.length < 4) throw new Error("Nhập từ khôi phục.");
+    if (password.length < 8 || password.length > 128) throw new Error("Mật khẩu mới cần từ 8 đến 128 ký tự.");
+    return { login, word, password };
+  })
+  .handler(async ({ data }) => {
+    const sql = await getSql();
+    const email = accountToEmail(data.login);
+    const users = await sql<{ id: string }>`select id from "user" where lower(email) = lower(${email})`;
+    const userId = users[0]?.id;
+    if (!userId) throw new Error("Không có tài khoản với tên này.");
+    const rows = await sql<{ recovery_hash: string | null }>`select recovery_hash from profiles where user_id = ${userId}`;
+    const hash = rows[0]?.recovery_hash;
+    if (!hash) throw new Error("Tài khoản này chưa đặt từ khôi phục. Hãy nhờ nhóm trưởng đặt lại mật khẩu.");
+    const ok = await verifyPassword({ hash, password: data.word.toLowerCase() });
+    if (!ok) throw new Error("Từ khôi phục không đúng.");
+    const next = await hashPassword(data.password);
+    await sql`update "account" set password = ${next}, "updatedAt" = ${new Date().toISOString()} where "userId" = ${userId} and "providerId" = 'credential'`;
+    return { ok: true as const };
+  });
 
 export const saveKnownPassword = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

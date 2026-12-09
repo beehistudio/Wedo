@@ -11,6 +11,7 @@ import type { HistoryVisibility, MemberFile, Todo } from "@/lib/family/types";
 import { Field, Face, SecretField, fieldClass } from "./bits";
 import { fileToPhoto } from "@/lib/family/image";
 import { errMsg, type FamilyState } from "./use-family";
+import { setRecovery } from "@/lib/family/server";
 import { canInstall, isStandalone, onInstallReady, promptInstall } from "@/lib/family/install";
 import { enablePush } from "@/lib/family/push-client";
 
@@ -655,6 +656,30 @@ function AccountProfile({ family, onBack }: { family: FamilyState; onBack: () =>
         {note ? <p className="mt-3 text-sm text-sage">{note}</p> : null}
         <button type="submit" disabled={busy} className="mt-4 h-12 w-full rounded-2xl bg-sage font-semibold text-surface disabled:opacity-60">
           {busy ? "Đang lưu…" : "Lưu"}
+        </button>
+      </form>
+      <form
+        className="mt-3 rounded-3xl bg-surface p-4 shadow-card ring-1 ring-line"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const word = new FormData(form).get("word");
+          setBusy(true);
+          setError(null);
+          void setRecovery({ data: { word: String(word ?? "") } })
+            .then(() => {
+              setNote("Đã lưu từ khôi phục.");
+              form.reset();
+            })
+            .catch((caught: unknown) => setError(errMsg(caught)))
+            .finally(() => setBusy(false));
+        }}
+      >
+        <p className="font-medium">Từ khôi phục</p>
+        <p className="mt-1 text-sm text-muted">Dùng khi quên mật khẩu. Từ này không hiện lại sau khi lưu.</p>
+        <input name="word" className={fieldClass + " mt-3"} placeholder="Ví dụ: con mèo nhà mình" minLength={4} maxLength={40} required />
+        <button type="submit" disabled={busy} className="mt-3 h-11 w-full rounded-2xl bg-paper text-sm font-medium ring-1 ring-line">
+          Lưu từ khôi phục
         </button>
       </form>
     </div>
