@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { Settings } from "lucide-react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Boot, Field, Mark, SecretField, fieldClass } from "@/components/family/bits";
 import { resetPassword, saveKnownPassword, setRecovery } from "@/lib/family/server";
@@ -11,6 +12,7 @@ import {
   normalizeCode,
 } from "@/lib/family/names";
 import { clearRemember, readRemember, writeRemember } from "@/lib/family/remember";
+import { applyTheme, readTheme, THEMES, type ThemeId } from "@/lib/family/theme";
 
 export const Route = createFileRoute("/login")({ component: Login });
 
@@ -68,6 +70,8 @@ function LoginCard() {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>(readTheme());
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -119,6 +123,18 @@ function LoginCard() {
   return (
     <main className="grid min-h-dvh place-items-center bg-paper px-4 py-10 text-ink">
       <div className="w-full max-w-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <button
+            type="button"
+            aria-label="Cài đặt"
+            onClick={() => setSettingsOpen(true)}
+            className="grid size-11 place-items-center rounded-2xl hover:bg-surface"
+          >
+            <Settings className="size-5" />
+          </button>
+          <div className="size-11" />
+          <div className="size-11" />
+        </div>
         <div className="mb-6 text-center">
           <Mark className="mx-auto size-28" />
           <p className="mt-2 text-sm text-muted">Việc chung cho gia đình, bạn bè, hội nhóm hay lớp học.</p>
@@ -227,6 +243,36 @@ function LoginCard() {
           Chính sách quyền riêng tư
         </Link>
       </div>
+
+      {settingsOpen ? (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-paper">
+          <div className="mx-auto max-w-sm px-4 pt-6 pb-16">
+            <button type="button" onClick={() => setSettingsOpen(false)} className="mb-4 text-sm font-medium text-sage">
+              Đóng
+            </button>
+            <h2 className="text-lg font-semibold">Cài đặt</h2>
+            <p className="mt-1 text-sm text-muted">Đổi giao diện ngay trên màn hình đăng nhập.</p>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {THEMES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setTheme(item.id);
+                    applyTheme(item.id);
+                  }}
+                  className={`h-12 rounded-2xl text-sm font-medium ring-1 ${theme === item.id ? "bg-sage text-surface ring-sage" : "bg-surface ring-line"}`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-6 text-sm text-muted">
+              Các mục cài đặt tài khoản (đổi mật khẩu, xóa tài khoản…) sẽ hiện sau khi bạn đăng nhập.
+            </p>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
