@@ -6,6 +6,7 @@ import { applyTheme, THEMES, type ThemeId } from "@/lib/family/theme";
 import { Face, Field, Mark, fieldClass } from "./bits";
 import { PhotoField } from "./photo";
 import { NoticePanel } from "./panels";
+import { AccountScreen } from "./settings";
 import type { FamilyState } from "./use-family";
 import { errMsg } from "./use-family";
 
@@ -39,6 +40,7 @@ export function StartScreen({
   const [busy, setBusy] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   async function finish(skipRest: boolean) {
     const groupName = name.trim() || `Nhóm của ${family.me.displayName}`.slice(0, 40);
@@ -91,8 +93,17 @@ export function StartScreen({
   return (
     <main className="grid min-h-dvh place-items-center bg-paper px-4 py-10 text-ink">
       <div className="w-full max-w-sm">
-        <div className="mb-4 flex justify-center">
+        <div className="mb-4 flex items-center justify-between">
+          <button
+            type="button"
+            aria-label="Cài đặt"
+            onClick={() => setAccountOpen(true)}
+            className="grid size-11 place-items-center rounded-2xl hover:bg-surface"
+          >
+            <Settings className="size-5" />
+          </button>
           <Mark className="size-20" />
+          <div className="size-11" />
         </div>
         <div className="mb-6 flex items-center gap-3">
           <button type="button" aria-label="Các nhóm của bạn" onClick={() => setDrawer(true)} className="relative grid size-12 shrink-0 place-items-center">
@@ -342,6 +353,7 @@ export function StartScreen({
           </aside>
         </div>
       ) : null}
+      {accountOpen ? <AccountScreen family={family} onClose={() => setAccountOpen(false)} /> : null}
     </main>
   );
 }
