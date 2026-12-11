@@ -39,7 +39,6 @@ export function StartScreen({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
-  const [drawer, setDrawer] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
   async function finish(skipRest: boolean) {
@@ -106,7 +105,7 @@ export function StartScreen({
           <div className="size-11" />
         </div>
         <div className="mb-6 flex items-center gap-3">
-          <button type="button" aria-label="Các nhóm của bạn" onClick={() => setDrawer(true)} className="relative grid size-12 shrink-0 place-items-center">
+          <div className="relative grid size-12 shrink-0 place-items-center">
             {family.me.avatar ? (
               <img src={family.me.avatar} alt="" className="size-11 rounded-full object-cover" />
             ) : (
@@ -114,7 +113,7 @@ export function StartScreen({
                 <User className="size-5" />
               </span>
             )}
-          </button>
+          </div>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-semibold tracking-tight">Chào {family.me.accountName || family.me.displayName}</h1>
             <p className="text-sm text-muted">
@@ -320,38 +319,6 @@ export function StartScreen({
           onDelete={(id) => void family.removeNotice(id)}
           onHistory={() => family.fetchNoticeHistory("group")}
         />
-      ) : null}
-      {drawer ? (
-        <div className="fixed inset-0 z-40">
-          <button type="button" aria-label="Đóng" className="absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} />
-          <aside className="drawer-panel absolute inset-y-0 left-0 flex w-[min(100%,20rem)] flex-col bg-paper shadow-card">
-            <div className="flex items-center gap-2 px-2 pt-3">
-              <Settings className="ml-2 size-5" />
-              <p className="font-semibold">Nhóm của bạn</p>
-            </div>
-            <ul className="mt-2 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
-              {[...family.groups].sort((a, b) => Number(b.pending) - Number(a.pending)).map((group) => (
-                <li key={group.id}>
-                  <button
-                    type="button"
-                    disabled={group.pending}
-                    onClick={() => {
-                      setDrawer(false);
-                      if (!group.pending) void openGroup(group.id);
-                    }}
-                    className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left"
-                  >
-                    <Face name={group.name} avatar={group.avatar} className="size-11" round />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{group.name}</span>
-                      <span className="block text-xs text-muted">{group.pending ? "Đang chờ duyệt" : roleLabel(group.role)}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        </div>
       ) : null}
       {accountOpen ? <AccountScreen family={family} onClose={() => setAccountOpen(false)} /> : null}
     </main>
